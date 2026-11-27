@@ -1,28 +1,34 @@
-# Evaluation notes
+# Evaluation protocol
 
-## Protocol
+## Research question
 
-The corpus is constructed from the first 500 QuAC validation questions using the notebook's original preprocessing. Evaluation uses a seeded sample (42), up to ADAPTIVE_RAG_EVAL_N eligible questions. Both systems receive the same question IDs and answer references. The fixed refusal threshold defaults to 0.45 and is not fitted on this evaluation sample.
+Does query-dependent retrieval depth combined with evidence verification improve conversational QA accuracy and reliability at a reasonable inference cost, relative to fixed retrieval?
 
-- Baseline: hybrid retrieval and single-shot generation; verification for scoring only.
-- Adaptive: complexity-based routing (shallow, standard, multi-step or refusal), followed by verification and at most one correction.
-- Results: baseline.csv and adaptive_rag.csv under ADAPTIVE_RAG_HOME/results, including question IDs and adaptive route/correction status.
+This is a hypothesis, not an established finding.
 
-## Metrics
+## Data and comparison
 
-EM and token F1 use the existing notebook normalization. Precision is the fraction of retrieved chunks matching a gold source title; recall is the fraction of distinct gold titles retrieved. These are title-level relevance proxies. The retrieval set size varies by route, so the scores are not a fixed-K comparison.
+The notebook builds a corpus from the first complete QuAC validation dialogues reaching the configured corpus target (default 1,000 questions). It samples complete dialogues with seed 42 to reach the evaluation target (default 200 questions). This is a restricted corpus, not the official full QuAC benchmark.
 
-Faithfulness and contradiction rate are fractions of extracted claims labeled entailment and contradiction by the verifier. Neutral claims are not counted as contradictions. No-claim cases are missing in the paired evaluation rather than counted as successful verification. Report coverage alongside these conditional rates.
+Each configuration receives the same question IDs, in conversation order, using its own earlier generated answers as history. System order is randomized per dialogue. No gold previous answers are provided to generation. Gold passages are present in the indexed corpus, as expected in this restricted passage-retrieval setup.
 
-Latency includes verification for scoring in both arms and any corrective generation in the adaptive arm. Zero F1 values are retained.
+The eight configurations are closed book, fixed hybrid, fixed reranked, router only, no correction, no routing, no rewriting and full. The primary comparison is full versus fixed reranked. The router uses a fixed refusal threshold (0.45 by default); tune it only on independent development data. The shallow route uses dense top-1 retrieval, not zero retrieval.
 
-## Before submitting
+## Measures
 
-- Evaluate conversation-aware follow-ups and report results separately from standalone questions.
-- Use a separate development corpus to tune refusal and correction policies.
-- Add a fixed-K comparison, retrieval-free baseline and component-by-component ablations.
-- Validate NLI claim extraction and labels against manual judgments.
-- Report sample size, refusal and verification coverage, paired uncertainty, route counts, hardware, exact package versions and model revisions.
-- Check memory requirements with the reranker retained for adaptive inference.
+- EM and maximum token F1 over supplied references: custom overlap measures, not official QuAC scores.
+- Title precision/recall: source-level relevance proxies with variable retrieval depth.
+- Refusal fraction and verification coverage: report alongside conditional NLI scores.
+- Faithfulness and contradiction fraction: labels from the same NLI verifier used by the adaptive policy; these are not independent evidence of reduced hallucination.
+- Answer latency excludes post-hoc scoring and includes rewriting, routing and any internal correction. Call counts measure selected answer-path operations, not tokens, FLOPs or monetary cost. Iterative call counts are derived from the reasoning trace.
+- Dialogue-cluster paired bootstrap intervals for the primary comparison: descriptive uncertainty for this sample.
 
-No final benchmark numbers are asserted. The modified model-backed experiment has not yet been run.
+## Independent audit
+
+The notebook produces a randomized sheet containing 30 paired questions from full and fixed-reranked systems (or all if fewer). Keep the mapping file private from annotators. Ask two annotators to independently label answer correctness and evidence support as yes/no/uncertain, count unsupported factual claims and record notes. Review the original question in its conversational context when necessary; use the reference and evidence for adjudication, and do not treat the reference as exhaustive.
+
+Report raw agreement and Cohen's kappa for categorical ratings, adjudicate disagreements, and report the number of usable pairs. The blank export is not an executed human evaluation.
+
+## Outstanding before submission
+
+Run all configurations and save manifests, check official QuAC metrics and evaluate on an additional held-out conversational or multi-hop dataset. Compare with a faithfully reproduced published Adaptive-RAG implementation, tune thresholds separately, check router transfer and dataset-origin confounding, validate annotation independently, and pin the environment that actually ran. Record model/dataset revisions where available. The code does not establish novelty or performance without those results.
