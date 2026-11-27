@@ -1,16 +1,18 @@
 # Adaptive RAG
 
-Research implementation for conversational question answering with adaptive retrieval and evidence verification.
+Research code for conversational question answering with query-dependent retrieval and evidence verification.
 
-## Repository
+## Structure
 
-- `notebooks/adaptive_rag.ipynb`: data preparation, indexing, router training, generation, verification, evaluation and demo.
-- `adaptive_rag/metrics.py`: shared ranking and evaluation functions.
-- `tests/test_metrics.py`: lightweight tests that do not require models or datasets.
+- `notebooks/adaptive_rag.ipynb`: corpus preparation, model loading, training, evaluation and local demo.
+- `adaptive_rag/pipeline.py`: routing and correction policy.
+- `adaptive_rag/metrics.py`: ranking and evaluation helpers.
+- `tests/`: unit tests using small fixtures and model-free callbacks.
+- [Evaluation notes](docs/evaluation.md): protocol and limitations.
 
 ## Setup
 
-Python 3.11 is a suggested starting environment; exact package versions from the original experiments have not been recovered.
+Python 3.11 is a suggested starting environment.
 
 ```bash
 python -m venv .venv
@@ -20,20 +22,28 @@ python -m unittest discover -s tests -v
 jupyter notebook notebooks/adaptive_rag.ipynb
 ```
 
-Run the notebook from the repository. Model and dataset downloads require internet access. The original notebook uses CPU quantization for embeddings and loads Qwen in float32; adequate RAM is needed. The NLI model uses CUDA if available.
+Run the notebook in order. Model and dataset downloads require internet access. The original implementation uses CPU quantization for BGE-M3 and loads Qwen in float32. Allow sufficient RAM for the reranker and verifier as well.
 
-Set `ADAPTIVE_RAG_HOME` to a writable directory to store indexes, models and results. Use a fresh directory when changing the corpus or embedding configuration to avoid stale cached embeddings.
+Optional environment variables:
 
-## Implementation
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| ADAPTIVE_RAG_HOME | adaptive_rag_work | Local artifacts directory |
+| ADAPTIVE_RAG_EVAL_N | 20 | Maximum number of evaluation questions |
+| ADAPTIVE_RAG_REFUSE_THRESHOLD | 0.45 | Minimum dense retrieval score |
 
-The notebook builds a QuAC passage index using semantic chunking, BGE-M3 dense/sparse embeddings and FAISS. A logistic regression router trained on Natural Questions (or SQuAD) and HotpotQA estimates query complexity. Hybrid retrieval uses reciprocal rank fusion, with a separate reranking and iterative reasoning path. A DeBERTa NLI model checks claims against retrieved evidence, and a corrective pipeline reformulates queries and regenerates answers.
+Record the resolved package versions and model revisions when running experiments. The original dependency lockfile is unavailable.
+
+## Approach
+
+QuAC passages are semantically chunked and indexed using BGE-M3 and FAISS. A logistic regression classifier estimates query complexity from embeddings and lexical features. The router chooses shallow retrieval, standard retrieval, iterative reasoning or refusal. Hybrid ranking uses reciprocal rank fusion and a BGE reranker. The DeBERTa NLI verifier checks generated claims; unsupported claims trigger at most one regeneration.
 
 ## Evaluation
 
-The existing comparison evaluates standard hybrid RAG against the corrective pipeline on the same sampled QuAC questions. It is not yet an end-to-end comparison of all routing branches: the final evaluation and demo do not dispatch generation based on the router. See [evaluation notes](docs/evaluation.md) for details.
+The notebook compares standard hybrid RAG against the routed pipeline on the same seeded sample and exports per-question CSVs. The corpus no longer depends on machine speed. Embedding caches are keyed by corpus or training split content.
 
-Run the evaluation cells to produce CSV results under the configured work directory. No experimental scores are asserted here until the updated notebook has been rerun.
+The shallow route still performs retrieval; it is not a retrieval-free LLM baseline. No performance gains are claimed until the modified experiment has been run. The local Gradio demo uses the same routed pipeline.
 
 ## Status
 
-Work in progress. The model-backed notebook has not been rerun since the metric and repository changes. The notebook includes a local Gradio demo. Data, model weights and generated indexes are excluded from version control; review upstream terms before sharing them.
+The new pipeline is experimental. Unit tests are model-free; they do not validate model quality. Full model-backed runs, a verified dependency lockfile and final benchmark results are outstanding. Review dataset and model terms before redistribution.
