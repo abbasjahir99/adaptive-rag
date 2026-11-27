@@ -1,26 +1,26 @@
-# Adaptive Retrieval-Augmented Generation
+# Adaptive RAG
 
-Research implementation for context-aware and reliable large language models. Work in progress; experimental findings are not presented as validated or peer-reviewed.
+An experimental implementation of adaptive retrieval-augmented generation for conversational question answering. The main idea is to decide how much retrieval a question needs rather than using the same retrieval pipeline for every query.
 
-## Approach
+## Implementation
 
-The notebook implements conversational query rewriting, BGE-M3 dense and sparse indexing, FAISS retrieval, a logistic-regression query-complexity router, reciprocal rank fusion and reranking, direct/standard/multi-step answering, NLI-based verification, corrective retrieval, and evaluation against a baseline. It includes a Gradio demonstration.
+- Semantic chunking and dense/sparse retrieval using BGE-M3 and FAISS
+- Query complexity classification and adaptive retrieval
+- Hybrid ranking and reranking
+- Answer verification and corrective retrieval
+- Comparison with a standard RAG baseline
 
-## Setup
+The experiments use QuAC for conversational QA and Natural Questions, SQuAD and HotpotQA for training the query router.
+
+## Running the notebook
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 jupyter notebook notebooks/adaptive_rag.ipynb
 ```
 
-Run cells in order. The original notebook includes notebook-specific package-install cells; these may be skipped after installing dependencies. Internet access is needed for datasets and pretrained models. GPU access is recommended. Set `ADAPTIVE_RAG_HOME` to an absolute writable directory for persistent artifacts; by default artifacts go into `adaptive_rag_work` relative to the kernel working directory. The demo defaults to non-public sharing.
+Run the cells in order. Models and datasets are downloaded during execution. A GPU is recommended. Set `ADAPTIVE_RAG_HOME` to change where intermediate files are stored.
 
-## Data and models
+## Current status
 
-The notebook uses QuAC for retrieval/evaluation and Natural Questions, SQuAD and HotpotQA for router data preparation. It uses BGE-M3, Qwen3-1.7B and a DeBERTa-based NLI model. Review upstream dataset and model terms before redistribution. No datasets, checkpoints or generated indexes are included.
-
-## Status
-
-Notebook outputs were cleared for repository hygiene. Dependency versions are not pinned because the original environment has not been reproduced. The cleaned notebook was structurally validated but the experiments were not rerun. Keep this repository private while the manuscript is in preparation.
+Experiments and evaluation are ongoing. The notebook also includes a Gradio interface for testing queries. Outputs and generated artifacts are not checked in. Dependency versions are not pinned yet; the cleaned notebook has not been rerun end to end.
