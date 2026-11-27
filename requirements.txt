@@ -1,0 +1,15 @@
+numpy
+pandas
+tqdm
+requests
+scipy
+torch
+transformers
+sentence-transformers
+FlagEmbedding
+faiss-cpu
+datasets
+scikit-learn
+gradio
+openai
+jupyter
