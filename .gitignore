@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+adaptive_rag_work/
+data/
+index/
+models/
+results/
+*.db
+*.pkl
+*.faiss
+*.npz
+.DS_Store
