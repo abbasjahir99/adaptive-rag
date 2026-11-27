@@ -1,30 +1,28 @@
 # Evaluation notes
 
-## Current experiment
+## Protocol
 
-QuAC validation questions are used to construct the passage collection and select a small QA evaluation sample. The notebook samples up to 20 eligible questions with NumPy seed 42. The corpus may be trimmed based on measured encoding speed, so record the resulting corpus size and sampled question IDs for each run.
+The corpus is constructed from the first 500 QuAC validation questions using the notebook's original preprocessing. Evaluation uses a seeded sample (42), up to ADAPTIVE_RAG_EVAL_N eligible questions. Both systems receive the same question IDs and answer references. The fixed refusal threshold defaults to 0.45 and is not fitted on this evaluation sample.
 
-The current baseline uses hybrid retrieval and single-shot generation. The corrective variant adds evidence-quality checks, reformulation and NLI-based verification/refinement. Both are scored with the NLI verifier. The router and IRCoT path are implemented separately but are not invoked in the final corrective comparison.
+- Baseline: hybrid retrieval and single-shot generation; verification for scoring only.
+- Adaptive: complexity-based routing (shallow, standard, multi-step or refusal), followed by verification and at most one correction.
+- Results: baseline.csv and adaptive_rag.csv under ADAPTIVE_RAG_HOME/results, including question IDs and adaptive route/correction status.
 
 ## Metrics
 
-- EM and token F1 use the notebook's existing text normalization.
-- Precision@K is the fraction of retrieved chunks whose source title matches a gold title.
-- Recall@K is the fraction of distinct gold titles retrieved. These are title-level relevance proxies, not human-judged chunk relevance.
-- Faithfulness is the fraction of extracted claims labeled entailment by the verifier.
-- The reported hallucination rate is the contradiction fraction; neutral claims are not counted as contradictions.
-- Latency is elapsed wall time for the implemented pipeline, including the verification used during evaluation.
+EM and token F1 use the existing notebook normalization. Precision is the fraction of retrieved chunks matching a gold source title; recall is the fraction of distinct gold titles retrieved. These are title-level relevance proxies. The retrieval set size varies by route, so the scores are not a fixed-K comparison.
 
-Zero F1 values are retained in the averages. CSVs are generated locally and are not committed.
+Faithfulness and contradiction rate are fractions of extracted claims labeled entailment and contradiction by the verifier. Neutral claims are not counted as contradictions. No-claim cases are missing in the paired evaluation rather than counted as successful verification. Report coverage alongside these conditional rates.
 
-## Before reporting results
+Latency includes verification for scoring in both arms and any corrective generation in the adaptive arm. Zero F1 values are retained.
 
-- Fix the corpus and evaluation question IDs across runs, rather than letting machine speed determine the corpus.
-- Separate threshold tuning from final evaluation; the current refusal threshold is estimated using the indexed corpus.
-- Evaluate routing and multi-step reasoning end to end, including refusal behavior.
-- Add conversation history for follow-up questions in the evaluation; the current sample is evaluated question by question.
-- Compare both systems with the same generation settings, and separate answer latency from evaluation-only verification latency.
-- Run more questions, repeat runs and record hardware, package versions, model revisions and uncertainty.
-- Verify model label mapping and claim extraction against a manually checked subset.
+## Before submitting
 
-These are outstanding research tasks, not completed experiments.
+- Evaluate conversation-aware follow-ups and report results separately from standalone questions.
+- Use a separate development corpus to tune refusal and correction policies.
+- Add a fixed-K comparison, retrieval-free baseline and component-by-component ablations.
+- Validate NLI claim extraction and labels against manual judgments.
+- Report sample size, refusal and verification coverage, paired uncertainty, route counts, hardware, exact package versions and model revisions.
+- Check memory requirements with the reranker retained for adaptive inference.
+
+No final benchmark numbers are asserted. The modified model-backed experiment has not yet been run.
