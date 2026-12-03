@@ -6,6 +6,24 @@ A research prototype for conversational question answering that varies retrieval
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    Q["Question and prior conversation turns"] --> W["Rewrite follow-up as a standalone question"]
+    W --> R{"Complexity, classifier confidence, and dense similarity"}
+    R -->|Low similarity| X["Return refusal"]
+    R -->|Shallow| D["Retrieve top dense match"]
+    R -->|Standard| H["Fuse dense and sparse results, then rerank"]
+    R -->|Iterative| I["Gather evidence across up to three steps"]
+    D --> A["Generate answer from evidence"]
+    H --> A
+    I --> V{"Check claims against evidence with NLI"}
+    A --> V
+    V -->|All claims supported or no checks| F["Return answer"]
+    V -->|Neutral or contradictory claim| C["Search again with the standalone question and rerank"]
+    C --> G["Regenerate and re-verify once"]
+    G --> F
+```
+
 1. **Build the index.** The [notebook](notebooks/adaptive_rag.ipynb) groups QuAC passages into chunks using MiniLM sentence similarity. BGE-M3 produces dense vectors for FAISS and sparse lexical weights for a SciPy index.
 2. **Rewrite and route.** Qwen3-1.7B rewrites follow-ups using preceding conversation turns. A temperature-scaled logistic regression classifier uses BGE-M3 embeddings and six text features to predict question complexity. Low classifier confidence escalates retrieval depth. A dense similarity score below the configured threshold triggers a refusal.
 3. **Retrieve and answer.** The shallow route uses the top dense match. The standard route fuses dense and sparse rankings with reciprocal rank fusion and uses BGE-Reranker-v2-m3 to select five chunks. The iterative route can generate follow-up searches and accumulate evidence over up to three steps. Qwen3-1.7B generates the answer.
