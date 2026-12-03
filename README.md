@@ -1,39 +1,53 @@
 # Adaptive RAG
 
-Research implementation for conversational question answering with query-dependent retrieval and evidence verification.
+A research prototype for conversational question answering that varies retrieval depth by question complexity and checks generated claims against retrieved evidence.
 
-## Setup
+[Architecture](#architecture) · [Run locally](#run-locally) · [Results](#results) · [Evaluation protocol](docs/evaluation.md)
 
-Python 3.11 is a suggested starting environment.
+## Architecture
+
+1. **Build the index.** The [notebook](notebooks/adaptive_rag.ipynb) groups QuAC passages into chunks using MiniLM sentence similarity. BGE-M3 produces dense vectors for FAISS and sparse lexical weights for a SciPy index.
+2. **Rewrite and route.** Qwen3-1.7B rewrites follow-ups using preceding conversation turns. A temperature-scaled logistic regression classifier uses BGE-M3 embeddings and six text features to predict question complexity. Low classifier confidence escalates retrieval depth. A dense similarity score below the configured threshold triggers a refusal.
+3. **Retrieve and answer.** The shallow route uses the top dense match. The standard route fuses dense and sparse rankings with reciprocal rank fusion and uses BGE-Reranker-v2-m3 to select five chunks. The iterative route can generate follow-up searches and accumulate evidence over up to three steps. Qwen3-1.7B generates the answer.
+4. **Verify and correct.** The [adaptive pipeline](adaptive_rag/pipeline.py) uses Qwen to extract factual claims and DeBERTa-v3 NLI to check them against the evidence. A neutral or contradictory verdict triggers one reranked search using the standalone question, followed by regeneration and re-verification.
+
+## Run locally
+
+From the repository root, with Python 3.11 as a starting point:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-jupyter notebook notebooks/adaptive_rag.ipynb
+ADAPTIVE_RAG_CORPUS_N=30 ADAPTIVE_RAG_EVAL_N=5 jupyter notebook notebooks/adaptive_rag.ipynb
 ```
 
-Run the notebook from the repository in order. Models and datasets are downloaded during execution; allow sufficient RAM for the generator, embedder, reranker and verifier.
+Run the notebook cells in order. The first run downloads models and datasets, builds the indexes, and trains the complexity classifier. The small settings limit the QuAC corpus and evaluation size. Model loading and classifier training still run. Allow enough memory for the embedder, generator, reranker, and verifier.
 
-## Configuration
+For the default benchmark, launch Jupyter with `jupyter notebook notebooks/adaptive_rag.ipynb`.
 
-| Variable | Default |
-| --- | --- |
-| ADAPTIVE_RAG_HOME | adaptive_rag_work |
-| ADAPTIVE_RAG_CORPUS_N | 1000 |
-| ADAPTIVE_RAG_EVAL_N | 200 |
-| ADAPTIVE_RAG_REFUSE_THRESHOLD | 0.45 |
-| ADAPTIVE_RAG_DEMO | 0 |
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `ADAPTIVE_RAG_HOME` | `adaptive_rag_work` | Working directory for data, indexes, models, and results |
+| `ADAPTIVE_RAG_CORPUS_N` | `1000` | Approximate number of corpus questions |
+| `ADAPTIVE_RAG_EVAL_N` | `200` | Approximate number of evaluation questions |
+| `ADAPTIVE_RAG_REFUSE_THRESHOLD` | `0.45` | Minimum top dense similarity for an adaptive route |
+| `ADAPTIVE_RAG_DEMO` | `0` | Set to `1` to launch the optional Gradio demo |
 
-Set a smaller evaluation target for a smoke run. Whole dialogues are retained, so targets are approximate. Each run writes results into a distinct directory under results.
+The corpus and sample retain whole dialogues. Each benchmark run writes a separate directory under `$ADAPTIVE_RAG_HOME/results/` with `summary.csv`, `predictions.jsonl`, `paired_intervals.csv`, and `run_manifest.json`. The [evaluation protocol](docs/evaluation.md) describes the eight configurations, metrics, and annotation export.
 
-## Experiments
+## Results
 
-The notebook compares closed-book generation, fixed hybrid retrieval, fixed reranked retrieval, router-only generation, three component ablations, and the complete system. Each system uses its own generated conversation history. Outputs include per-question predictions, aggregate metrics, paired bootstrap intervals and a blinded annotation sheet.
+**Earlier QuAC pilot, 20 questions.** Both configurations used the same initial hybrid retrieval and generator. They received isolated questions and bypassed the conversational rewrite and complexity router.
 
-See [evaluation protocol](docs/evaluation.md) for assumptions, metric definitions and outstanding research tasks.
+| Metric | Standard hybrid RAG | Corrective RAG |
+| --- | ---: | ---: |
+| Custom exact match | 0.000 | 0.000 |
+| Mean NLI entailment fraction | 0.050 | 0.050 |
+| Mean NLI contradiction fraction | 0.450 | 0.350 |
+| Mean latency (seconds) | 41.9 | 59.2 |
 
-## Status
+Answer F1 is omitted because the earlier corrective scorer dropped zero scores. The NLI figures reflect the verifier's labels. A separate classifier experiment recorded **65.0% accuracy** and **0.644 macro-F1** on 480 held-out questions. Source: saved notebook outputs and the December 2026 research progress report.
 
-The modified model-backed experiment has not yet been run. No performance gains are claimed. Dependency versions must be pinned after reproducing a successful run. Dataset and model terms should be reviewed before redistribution.
+**Current benchmark status.** The repository notebook contains the integrated eight-configuration evaluation. A completed model-backed run of that evaluation has yet to be recorded.
