@@ -69,3 +69,24 @@ The corpus and sample retain whole dialogues. Each benchmark run writes a separa
 Answer F1 is omitted because the earlier corrective scorer dropped zero scores. The NLI figures reflect the verifier's labels. A separate classifier experiment recorded **65.0% accuracy** and **0.644 macro-F1** on 480 held-out questions. Source: saved notebook outputs and the December 2026 research progress report.
 
 **Current benchmark status.** The repository notebook contains the integrated eight-configuration evaluation. A completed model-backed run of that evaluation has yet to be recorded.
+
+## December 2026: Dialogue-level risk control (QuAC)
+
+Saved aggregate results from the Qwen3-8B study are available in [results/quac/Qwen3-8B/](results/quac/Qwen3-8B/). This later study uses 200 evaluation dialogues (1,464 turns) and is distinct from the earlier Qwen3-1.7B prototype described above.
+
+| Target dialogue risk | Per-turn CRC: observed dialogue risk | Dialogue CRC: observed dialogue risk | Dialogue LTT: observed dialogue risk | Dialogue CRC coverage |
+| --- | ---: | ---: | ---: | ---: |
+| 10% | 51.76% | 9.72% | 5.82% | 4.80% |
+| 20% | 73.91% | 19.84% | 14.86% | 8.38% |
+| 30% | 86.13% | 29.61% | 23.67% | 13.97% |
+
+These are empirical averages across calibration/test resplits, not guarantees for each test split. Turn risk and dialogue risk are different quantities. The mean-length-adjusted per-turn baseline is labeled "union" in the original CSV, but its formal guarantee requires separate justification. The reported calibration uses threshold-independent draft history; displayed-history evaluation is not established by these files.
+
+- [Calibration results](results/quac/Qwen3-8B/calibration.csv)
+- [System comparisons](results/quac/Qwen3-8B/systems.csv)
+- [Paired significance results](results/quac/Qwen3-8B/significance.csv)
+- [Error propagation](results/quac/Qwen3-8B/propagation.csv)
+
+The adaptive ladder did not demonstrate a significant F1 improvement over rewrite-only RAG (0.398 vs. 0.412; reported p = 0.098), and took about 2.73 times as long per turn. Dialogue calibration achieved low observed risk at substantial coverage cost. The CSV label "no abstention" means no additional calibrated abstention; native refusals remain.
+
+These files are saved aggregate outputs, not an independently reproduced run. The later v4 notebook and raw prediction records are not included in this results upload.
